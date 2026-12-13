@@ -1,7 +1,7 @@
 name: Build Android APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -12,9 +12,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter create .
+      - name: Setup Android Project & Internet Permission
+        run: |
+          flutter create --platforms=android temp_app
+          cp -r temp_app/android .
+          rm -rf temp_app
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/' "$MANIFEST"
+            sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"\/>' "$MANIFEST"
+          fi
       - run: flutter pub get
-      - run: flutter build apk --release
+      - run: flutter build apk --release --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: Quant-Auto-Trader-APK
